@@ -8,6 +8,7 @@ $pageTitle  = 'Dashboard';
 $activePage = 'dashboard';
 
 $counts = [
+    'pages'    => (int) @$pdo->query('SELECT COUNT(*) FROM pages')->fetchColumn(),
     'services' => $pdo->query('SELECT COUNT(*) FROM services')->fetchColumn(),
     'team'     => $pdo->query('SELECT COUNT(*) FROM team_members')->fetchColumn(),
     'gallery'  => $pdo->query('SELECT COUNT(*) FROM gallery_images')->fetchColumn(),
@@ -19,6 +20,7 @@ require_once '_header.php';
 ?>
 
 <div class="dash-grid">
+  <div class="stat-tile"><div class="n"><?= $counts['pages'] ?></div><div class="l">Pages</div></div>
   <div class="stat-tile"><div class="n"><?= $counts['services'] ?></div><div class="l">Services</div></div>
   <div class="stat-tile"><div class="n"><?= $counts['team'] ?></div><div class="l">Team Members</div></div>
   <div class="stat-tile"><div class="n"><?= $counts['gallery'] ?></div><div class="l">Gallery Images</div></div>
@@ -30,6 +32,16 @@ require_once '_header.php';
   <div class="card-hd"><span class="card-title">Quick Edit</span></div>
   <div class="card-bd">
     <div class="ql-grid">
+
+      <a href="pages.php" class="ql-card">
+        <div class="ql-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+        <div><div class="ql-t">Pages</div><div class="ql-s">Create &amp; manage pages</div></div>
+      </a>
+
+      <a href="nav.php" class="ql-card">
+        <div class="ql-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></div>
+        <div><div class="ql-t">Navigation</div><div class="ql-s">Menu links &amp; order</div></div>
+      </a>
 
       <a href="hero.php" class="ql-card">
         <div class="ql-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>

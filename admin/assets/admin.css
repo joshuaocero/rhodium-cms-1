@@ -144,6 +144,9 @@ select.fc { cursor: pointer; }
 .btn-ghost:hover { background: #f3f4f6; color: var(--text); }
 .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.78rem; }
 .btn-xs { padding: 0.2rem 0.5rem; font-size: 0.73rem; }
+.badge { display:inline-block; font-size:0.7rem; font-weight:700; padding:0.18rem 0.6rem; border-radius:50px; background:#e5e7eb; color:#374151; }
+.badge-green { background:#dcfce7; color:#15803d; }
+.badge-blue  { background:#dbeafe; color:#1d4ed8; }
 
 /* ── Alerts ── */
 .alert { padding: 0.8rem 1rem; border-radius: var(--radius); margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 500; }

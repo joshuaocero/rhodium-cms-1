@@ -3,17 +3,48 @@
 // $pageTitle: string
 // $pdo must be available in calling scope
 
-$currentPage = $currentPage ?? 'home';
-$isHome      = ($currentPage === 'home');
+$slug        = $slug ?? 'home';
+$currentPage = $currentPage ?? $slug;
+$isHome      = ($slug === 'home');
+$basePath    = $basePath ?? '';
 
-// Fetch services for dropdown
+// Fetch services for the Services dropdown
 $services = $pdo->query('SELECT * FROM services WHERE active=1 ORDER BY sort_order ASC')->fetchAll();
 
-// Fetch logo (we can use the static img)
-$logoSrc = $isHome ? 'img/Rhodium_Hospital.png' : '../img/Rhodium_Hospital.png';
-// Actually use a path relative to server root via base URL logic
-// We'll define $basePath in each page
-$basePath = $basePath ?? '';
+// Fetch nav items + subitems from DB (fall back to hardcoded defaults if tables missing)
+try {
+    $navItems = $pdo->query('SELECT * FROM nav_items WHERE active=1 ORDER BY sort_order ASC')->fetchAll();
+    // Group subitems by nav_item_id
+    $navSubAll = $pdo->query('SELECT * FROM nav_subitems WHERE active=1 ORDER BY nav_item_id, sort_order ASC')->fetchAll();
+    $navSubs   = [];
+    foreach ($navSubAll as $s) $navSubs[$s['nav_item_id']][] = $s;
+} catch (Exception $e) {
+    $navItems = [
+        ['id'=>0,'label'=>'Home',     'type'=>'page',               'page_slug'=>'home',     'url'=>null],
+        ['id'=>0,'label'=>'About',    'type'=>'page',               'page_slug'=>'about-us', 'url'=>null],
+        ['id'=>0,'label'=>'Services', 'type'=>'services_dropdown',  'page_slug'=>null,       'url'=>null],
+        ['id'=>0,'label'=>'Our Team', 'type'=>'page',               'page_slug'=>'our-team', 'url'=>null],
+        ['id'=>0,'label'=>'Gallery',  'type'=>'page',               'page_slug'=>'gallery',  'url'=>null],
+        ['id'=>0,'label'=>'Contact',  'type'=>'anchor',             'page_slug'=>null,       'url'=>'#footer'],
+    ];
+    $navSubs = [];
+}
+
+// Resolve a subitem URL: #anchors become index.php#anchor when not on home page
+function resolveSubUrl(string $url, bool $isHome, string $basePath): string {
+    if ($url[0] === '#') return $isHome ? $url : $basePath . 'index.php' . $url;
+    return $url;
+}
+
+// Map a page-type nav item to its URL
+function navItemUrl(array $item, string $basePath): string {
+    if ($item['type'] === 'page') {
+        $staticMap = ['home'=>'index.php','about-us'=>'about-us.php','our-team'=>'our-team.php','gallery'=>'gallery.php'];
+        $file = $staticMap[$item['page_slug'] ?? ''] ?? 'page.php?slug=' . urlencode($item['page_slug'] ?? '');
+        return $basePath . $file;
+    }
+    return $item['url'] ?? '#';
+}
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -104,25 +135,39 @@ $basePath = $basePath ?? '';
     <span></span><span></span><span></span>
   </div>
   <nav id="main-nav">
-    <a href="<?= $basePath ?>index.php"<?= $currentPage==='home'  ? ' style="color:var(--secondary)"' : '' ?>>Home</a>
-    <a href="<?= $basePath ?>about-us.php"<?= $currentPage==='about' ? ' style="color:var(--secondary)"' : '' ?>>About</a>
-    <div class="dropdown" id="servicesDropdown">
-      <a href="#">Services &#9662;</a>
-      <div class="dropdown-content">
-        <?php foreach ($services as $svc): ?>
-          <?php
-          // On home page link to #anchor; on other pages link to index.php#anchor
-          $href = $isHome
-            ? '#' . htmlspecialchars($svc['anchor_id'])
-            : $basePath . 'index.php#' . htmlspecialchars($svc['anchor_id']);
-          ?>
-          <a href="<?= $href ?>"><?= htmlspecialchars($svc['title']) ?></a>
-        <?php endforeach; ?>
-      </div>
-    </div>
-    <a href="<?= $basePath ?>our-team.php"<?= $currentPage==='team'    ? ' style="color:var(--secondary)"' : '' ?>>Our Team</a>
-    <a href="<?= $basePath ?>gallery.php"<?= $currentPage==='gallery'  ? ' style="color:var(--secondary)"' : '' ?>>Gallery</a>
-    <a href="#footer">Contact</a>
+    <?php foreach ($navItems as $ni):
+      $niId    = $ni['id'] ?? 0;
+      $niSubs  = $navSubs[$niId] ?? [];
+      // services_dropdown with no manual subitems → fall back to services table
+      $isServicesDrop = ($ni['type'] === 'services_dropdown' && empty($niSubs));
+      $hasDropdown    = !empty($niSubs) || $isServicesDrop;
+      $isActive       = ($ni['type'] === 'page' && ($ni['page_slug'] ?? '') === $slug);
+    ?>
+      <?php if ($hasDropdown): ?>
+        <div class="dropdown" id="navDrop<?= $niId ?>">
+          <a href="#"><?= htmlspecialchars($ni['label']) ?> &#9662;</a>
+          <div class="dropdown-content">
+            <?php if ($isServicesDrop): ?>
+              <?php foreach ($services as $svc): ?>
+                <a href="<?= $isHome ? '#'.htmlspecialchars($svc['anchor_id']) : $basePath.'index.php#'.htmlspecialchars($svc['anchor_id']) ?>">
+                  <?= htmlspecialchars($svc['title']) ?>
+                </a>
+              <?php endforeach; ?>
+            <?php else: ?>
+              <?php foreach ($niSubs as $sub): ?>
+                <a href="<?= htmlspecialchars(resolveSubUrl($sub['url'], $isHome, $basePath)) ?>">
+                  <?= htmlspecialchars($sub['label']) ?>
+                </a>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </div>
+        </div>
+      <?php else: ?>
+        <a href="<?= htmlspecialchars(navItemUrl($ni, $basePath)) ?>"<?= $isActive ? ' style="color:var(--secondary)"' : '' ?>>
+          <?= htmlspecialchars($ni['label']) ?>
+        </a>
+      <?php endif; ?>
+    <?php endforeach; ?>
   </nav>
 </header>
 
@@ -133,16 +178,22 @@ window.addEventListener('scroll', () => {
 const mobileMenu = document.getElementById('mobile-menu');
 const mainNav    = document.getElementById('main-nav');
 mobileMenu.addEventListener('click', () => mainNav.classList.toggle('show-dropdown'));
-const servicesDropdown = document.getElementById('servicesDropdown');
-servicesDropdown.querySelector(':scope > a').addEventListener('click', (e) => {
-  e.preventDefault(); e.stopPropagation();
-  servicesDropdown.classList.toggle('open');
+
+// Wire up all dropdowns generically
+const allDropdowns = mainNav.querySelectorAll('.dropdown');
+allDropdowns.forEach(dd => {
+  dd.querySelector(':scope > a').addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const isOpen = dd.classList.contains('open');
+    allDropdowns.forEach(d => d.classList.remove('open'));
+    if (!isOpen) dd.classList.add('open');
+  });
 });
 document.addEventListener('click', (e) => {
   if (!mainNav.contains(e.target) && !mobileMenu.contains(e.target)) mainNav.classList.remove('show-dropdown');
-  if (!servicesDropdown.contains(e.target)) servicesDropdown.classList.remove('open');
+  allDropdowns.forEach(dd => { if (!dd.contains(e.target)) dd.classList.remove('open'); });
 });
-mainNav.querySelectorAll('a:not(#servicesDropdown > a)').forEach(link => {
+mainNav.querySelectorAll('a:not(.dropdown > a)').forEach(link => {
   link.addEventListener('click', () => { if (window.innerWidth <= 768) mainNav.classList.remove('show-dropdown'); });
 });
 // Scroll reveal — deferred until the full DOM is ready
